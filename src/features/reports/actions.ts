@@ -9,8 +9,9 @@ import { getProfile } from "@/src/lib/auth/getProfile";
 import { getDashboardRouteByRole } from "@/src/lib/constants/routes";
 import { createReportStatusLog } from "@/src/features/reports/statusLogs";
 import { ActionState } from "@/src/types/action";
+import { UPLOADS_DIR } from "@/src/lib/storage/uploadsDir";
 
-const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads", "reports");
+const UPLOADS_ROOT = path.join(UPLOADS_DIR, "reports");
 const ANONYMOUS_CITIZEN_EMAIL = "warga.anonim@lapor-aja.local";
 
 async function resolveReporterProfileId() {

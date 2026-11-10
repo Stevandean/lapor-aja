@@ -11,8 +11,9 @@ import type { ActionState } from "@/src/types/action";
 import { createReportStatusLog } from "@/src/features/reports/statusLogs";
 import { recordSlaEvent } from "@/src/features/reports/slaEvents";
 import { notifyRoleInternal } from "@/src/features/reports/internalNotifications";
+import { UPLOADS_DIR } from "@/src/lib/storage/uploadsDir";
 
-const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads", "verifications");
+const UPLOADS_ROOT = path.join(UPLOADS_DIR, "verifications");
 
 async function requireHamletHead() {
   const profile = await getProfile();

@@ -7,10 +7,11 @@ import { getDashboardRouteByRole, ROUTES } from "@/src/lib/constants/routes";
 import { prisma } from "@/src/lib/prisma";
 import type { ActionState } from "@/src/types/action";
 import type { ProgressStatus } from "@prisma/client";
+import { UPLOADS_DIR } from "@/src/lib/storage/uploadsDir";
 
 const MAX_PROGRESS_PHOTOS = 5;
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
-const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads", "progress");
+const UPLOADS_ROOT = path.join(UPLOADS_DIR, "progress");
 
 type AssignedReport = {
   id: string;
