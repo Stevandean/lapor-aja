@@ -1,8 +1,9 @@
-// Cabang 4b: bangun HTML untuk dirender jadi PDF lewat Playwright
-// (page.setContent + page.pdf()). Gaya inline murni (bukan Tailwind) —
-// halaman PDF dirender lepas dari pipeline CSS aplikasi, jadi semua style
-// harus ditulis eksplisit di sini, mengikuti pola `buildSlaEmailHtml` di
-// slaAlertNotifications.ts untuk HTML email.
+// Cabang 4b: susun PDF laporan evaluasi kinerja lewat PdfBuilder (pdf-lib).
+// Tata letak mengikuti template HTML versi Playwright sebelumnya: judul,
+// 4 kotak statistik, tabel per seksi & per kategori, banner status data
+// demo, lalu catatan waktu pembuatan.
+
+import { PdfBuilder, type PdfTableColumn } from "@/src/lib/pdf";
 
 type PerformanceSummary = {
   totalReports: number;
@@ -17,7 +18,16 @@ type PerformanceGroupSummary = {
   name: string;
 } & PerformanceSummary;
 
-export function buildPerformancePdfHtml({
+const GROUP_COLUMNS: PdfTableColumn[] = [
+  { header: "Nama", width: 0.3 },
+  { header: "Total", width: 0.1 },
+  { header: "Tepat Waktu", width: 0.14 },
+  { header: "Terlambat", width: 0.13 },
+  { header: "% Tepat Waktu", width: 0.16 },
+  { header: "Rata-rata Jam", width: 0.17 },
+];
+
+export async function buildPerformancePdf({
   periodLabel,
   includeDemo,
   summary,
@@ -32,135 +42,72 @@ export function buildPerformancePdfHtml({
   byCategory: PerformanceGroupSummary[];
   generatedAt: string;
 }) {
-  return `
-    <!doctype html>
-    <html>
-      <head>
-        <meta charset="utf-8" />
-        <style>
-          * { box-sizing: border-box; }
-          body {
-            font-family: Arial, sans-serif;
-            color: #111827;
-            padding: 32px;
-            font-size: 13px;
-          }
-          h1 { font-size: 20px; margin: 0 0 4px; }
-          h2 { font-size: 15px; margin: 24px 0 8px; }
-          p.subtitle { margin: 0 0 20px; color: #4b5563; }
-          .stats { display: flex; gap: 12px; margin-bottom: 8px; }
-          .stat-box {
-            flex: 1;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            padding: 12px;
-          }
-          .stat-box .label { color: #6b7280; font-size: 11px; }
-          .stat-box .value { font-size: 18px; font-weight: 700; margin-top: 4px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-          th, td {
-            border: 1px solid #e5e7eb;
-            padding: 6px 10px;
-            text-align: left;
-            font-size: 12px;
-          }
-          th { background: #f9fafb; font-weight: 700; }
-          .banner {
-            margin-top: 20px;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 11px;
-            background: ${includeDemo ? "#fef3c7" : "#f3f4f6"};
-            color: ${includeDemo ? "#92400e" : "#4b5563"};
-          }
-          .footer { margin-top: 24px; color: #9ca3af; font-size: 10px; }
-        </style>
-      </head>
-      <body>
-        <h1>Evaluasi Kinerja Penanganan Laporan</h1>
-        <p class="subtitle">Periode: ${escapeHtml(periodLabel)}</p>
+  const pdf = await PdfBuilder.create({
+    title: `Evaluasi Kinerja Penanganan Laporan - ${periodLabel}`,
+    padding: 24,
+  });
 
-        <div class="stats">
-          <div class="stat-box">
-            <div class="label">Laporan Selesai</div>
-            <div class="value">${summary.totalReports}</div>
-          </div>
-          <div class="stat-box">
-            <div class="label">Tepat Waktu</div>
-            <div class="value">${summary.onTimeReports} (${Math.round(summary.onTimePercentage)}%)</div>
-          </div>
-          <div class="stat-box">
-            <div class="label">Terlambat</div>
-            <div class="value">${summary.lateReports}</div>
-          </div>
-          <div class="stat-box">
-            <div class="label">Rata-rata Penyelesaian</div>
-            <div class="value">${summary.avgResolutionHours.toFixed(1)} jam</div>
-          </div>
-        </div>
+  pdf.text("Evaluasi Kinerja Penanganan Laporan", { size: 15, weight: "bold" });
+  pdf.moveDown(3);
+  pdf.text(`Periode: ${periodLabel}`, { size: 9.75, color: "#4b5563" });
+  pdf.moveDown(15);
 
-        <h2>Performa per Seksi</h2>
-        ${buildGroupTable(bySection)}
+  pdf.statBoxes([
+    { label: "Laporan Selesai", value: String(summary.totalReports) },
+    {
+      label: "Tepat Waktu",
+      value: `${summary.onTimeReports} (${Math.round(summary.onTimePercentage)}%)`,
+    },
+    { label: "Terlambat", value: String(summary.lateReports) },
+    { label: "Rata-rata Penyelesaian", value: `${summary.avgResolutionHours.toFixed(1)} jam` },
+  ]);
 
-        <h2>Performa per Kategori</h2>
-        ${buildGroupTable(byCategory)}
+  addGroupSection(pdf, "Performa per Seksi", bySection);
+  addGroupSection(pdf, "Performa per Kategori", byCategory);
 
-        <div class="banner">
-          ${
-            includeDemo
-              ? "Angka di atas TERMASUK data contoh (demo) yang dipakai untuk keperluan pengujian/demonstrasi sistem."
-              : "Angka di atas TIDAK termasuk data contoh (demo) — murni laporan sungguhan."
-          }
-        </div>
+  pdf.moveDown(15);
+  pdf.banner(
+    includeDemo
+      ? "Angka di atas TERMASUK data contoh (demo) yang dipakai untuk keperluan pengujian/demonstrasi sistem."
+      : "Angka di atas TIDAK termasuk data contoh (demo) — murni laporan sungguhan.",
+    includeDemo
+      ? { background: "#fef3c7", color: "#92400e" }
+      : { background: "#f3f4f6", color: "#4b5563" }
+  );
 
-        <p class="footer">Dibuat otomatis oleh sistem Lapor Aja pada ${escapeHtml(generatedAt)}.</p>
-      </body>
-    </html>
-  `;
+  pdf.moveDown(18);
+  pdf.text(`Dibuat otomatis oleh sistem Lapor Aja pada ${generatedAt}.`, {
+    size: 7.5,
+    color: "#9ca3af",
+  });
+
+  return pdf.save();
 }
 
-function buildGroupTable(groups: PerformanceGroupSummary[]) {
+function addGroupSection(pdf: PdfBuilder, title: string, groups: PerformanceGroupSummary[]) {
+  pdf.moveDown(18);
+  // Judul seksi ikut pindah halaman bersama awal tabelnya.
+  pdf.ensureSpace(60);
+  pdf.text(title, { size: 11.25, weight: "bold" });
+  pdf.moveDown(6);
+
   if (groups.length === 0) {
-    return `<p style="color:#6b7280;">Belum ada data laporan selesai pada periode ini.</p>`;
+    pdf.text("Belum ada data laporan selesai pada periode ini.", {
+      size: 9.75,
+      color: "#6b7280",
+    });
+    return;
   }
 
-  const rows = groups
-    .map(
-      (group) => `
-        <tr>
-          <td>${escapeHtml(group.name)}</td>
-          <td>${group.totalReports}</td>
-          <td>${group.onTimeReports}</td>
-          <td>${group.lateReports}</td>
-          <td>${Math.round(group.onTimePercentage)}%</td>
-          <td>${group.avgResolutionHours.toFixed(1)} jam</td>
-        </tr>
-      `
-    )
-    .join("");
-
-  return `
-    <table>
-      <thead>
-        <tr>
-          <th>Nama</th>
-          <th>Total</th>
-          <th>Tepat Waktu</th>
-          <th>Terlambat</th>
-          <th>% Tepat Waktu</th>
-          <th>Rata-rata Jam</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+  pdf.table(
+    GROUP_COLUMNS,
+    groups.map((group) => [
+      group.name,
+      String(group.totalReports),
+      String(group.onTimeReports),
+      String(group.lateReports),
+      `${Math.round(group.onTimePercentage)}%`,
+      `${group.avgResolutionHours.toFixed(1)} jam`,
+    ])
+  );
 }

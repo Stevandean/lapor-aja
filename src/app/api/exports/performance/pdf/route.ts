@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProfile } from "@/src/lib/auth/getProfile";
 import { getPerformanceExportData } from "@/src/features/village/queries";
-import { buildPerformancePdfHtml } from "@/src/features/village/performanceExport";
-import { renderHtmlToPdf } from "@/src/lib/pdf";
+import { buildPerformancePdf } from "@/src/features/village/performanceExport";
 import type { PerformancePeriodType } from "@/src/lib/performancePeriod";
 
 export async function GET(request: Request) {
@@ -28,7 +27,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Tidak terotorisasi." }, { status: 401 });
   }
 
-  const html = buildPerformancePdfHtml({
+  const pdfBytes = await buildPerformancePdf({
     periodLabel: data.period.label,
     includeDemo: data.includeDemo,
     summary: data.summary,
@@ -43,9 +42,7 @@ export async function GET(request: Request) {
     }).format(new Date()),
   });
 
-  const pdfBuffer = await renderHtmlToPdf(html);
-
-  return new NextResponse(new Uint8Array(pdfBuffer), {
+  return new NextResponse(new Uint8Array(pdfBytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
