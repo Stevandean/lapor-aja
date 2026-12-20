@@ -12,8 +12,9 @@ import { recordSlaEvent } from "@/src/features/reports/slaEvents";
 import { hasReportProgressUpdates } from "@/src/features/reports/helpers";
 import { extendDueDateByPauseWindow } from "@/src/lib/sla";
 import type { ActionState } from "@/src/types/action";
+import { UPLOADS_DIR } from "@/src/lib/storage/uploadsDir";
 
-const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads", "swadaya");
+const UPLOADS_ROOT = path.join(UPLOADS_DIR, "swadaya");
 
 async function requireVillageLeadershipOrAdmin() {
   const profile = await getProfile();

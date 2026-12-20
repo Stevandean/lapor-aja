@@ -1,38 +1,40 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-## Deployment risk: Playwright is a runtime dependency, not just a test tool
+## PDF generation: pdf-lib (no browser)
 
-`playwright` was originally installed as a devDependency for E2E browser
-testing during development. As of Cabang 4b (performance report PDF
-export, `src/app/api/exports/performance/pdf/route.ts`), it is used **at
-runtime** — a Next.js Server Action / route handler launches Playwright's
-Chromium to render an HTML report to PDF (`page.pdf()`). It was moved from
-`devDependencies` to `dependencies` in `package.json` for this reason.
+Both PDFs in this app — the performance report export
+(`src/app/api/exports/performance/pdf/route.ts`) and official letters
+(`src/features/admin/officialLetterPdf.ts`) — are built with
+[`pdf-lib`](https://pdf-lib.js.org) through the shared `PdfBuilder` in
+`src/lib/pdf.ts`.
 
-**Why Playwright instead of `puppeteer`**: Playwright's Chromium binary
-(~700MB) was already being downloaded for E2E testing. Installing
-`puppeteer` would download a *second*, separate Chromium binary for the
-same job — pure duplication. Reusing the browser already present avoids
-that.
+These used to be rendered from HTML with Playwright's headless Chromium.
+That was replaced because the production target, Hostinger Business Web
+Hosting, cannot run a browser: there is no way to install Chromium or its
+OS libraries, and Node.js apps are stopped when idle. `pdf-lib` is pure
+JavaScript with no native binaries or font files, so it runs anywhere Node
+does.
 
-**Unconfirmed for production — verify before deploying**: this project has
-no `vercel.json` or `Dockerfile` at the time this note was written, so the
-production deploy story is unknown. Two things must hold true wherever
-this is deployed, or the PDF export will fail at runtime even though local
-dev works fine:
+Things to know when editing the templates:
 
-1. The install step must actually run Playwright's browser-download
-   postinstall hook. Some CI/deploy pipelines set
-   `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` or prune caches after install —
-   either would leave the Chromium binary missing in production.
-2. The runtime environment needs the OS-level shared libraries headless
-   Chromium depends on (this matters especially for minimal/slim container
-   images — Playwright's own docs list the required packages per OS).
+- Layout is built in code (text, tables, stat boxes, banners), not HTML/CSS.
+  Sizes are in PDF points (1 CSS px ≈ 0.75 pt).
+- Only the standard PDF fonts (Helvetica, Times) are used, which cover
+  Latin/WinAnsi characters only. `PdfBuilder` strips emoji and replaces other
+  unsupported characters with `?` so user-entered text can never crash
+  generation. Supporting other scripts would require embedding a TTF font via
+  `@pdf-lib/fontkit`.
 
-If neither can be guaranteed, the fallback is a pure-JS PDF library with
-no browser dependency (e.g. `@react-pdf/renderer` or `pdf-lib`), at the
-cost of rebuilding the report template in that library's own primitives
-instead of plain HTML/CSS.
+## Uploaded files
+
+All user uploads (report/verification/progress/swadaya photos, avatars,
+letter PDFs) are written under `UPLOADS_DIR` (default `public/uploads`) and
+served at `/uploads/...` by `src/app/uploads/[...path]/route.ts`. The route
+is required: `next start` only serves `public/` files that existed at build
+time, so anything uploaded afterwards would 404 without it.
+
+On hosts that replace the app folder on redeploy, set `UPLOADS_DIR` to an
+absolute path outside the app folder so uploads survive deployments.
 
 ## Getting Started
 

@@ -9,9 +9,10 @@ import { getProfile } from "@/src/lib/auth/getProfile";
 import { ROUTES } from "@/src/lib/constants/routes";
 import { prisma } from "@/src/lib/prisma";
 import type { ActionState } from "@/src/types/action";
+import { UPLOADS_DIR } from "@/src/lib/storage/uploadsDir";
 
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
-const AVATARS_ROOT = path.join(process.cwd(), "public", "uploads", "avatars");
+const AVATARS_ROOT = path.join(UPLOADS_DIR, "avatars");
 
 async function requireProfile() {
   const profile = await getProfile();
