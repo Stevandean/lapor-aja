@@ -19,6 +19,7 @@ type ReportLocationMapProps = {
   selectedLatitude: string;
   selectedLongitude: string;
   radiusKm: number;
+  enforceRadius?: boolean;
   onLocationChange: (latitude: string, longitude: string) => void;
 };
 
@@ -44,6 +45,7 @@ export function ReportLocationMap({
   selectedLatitude,
   selectedLongitude,
   radiusKm,
+  enforceRadius = true,
   onLocationChange,
 }: ReportLocationMapProps) {
   const gpsLat = Number(gpsLatitude);
@@ -55,14 +57,21 @@ export function ReportLocationMap({
   const selectedPosition: [number, number] = [selectedLat, selectedLng];
 
   function handleSelectLocation(latitude: number, longitude: number) {
-    const distanceKm = calculateDistanceKm(gpsLat, gpsLng, latitude, longitude);
+    if (enforceRadius) {
+      const distanceKm = calculateDistanceKm(
+        gpsLat,
+        gpsLng,
+        latitude,
+        longitude
+      );
 
-    if (distanceKm > radiusKm) {
-      toast.error("Lokasi berada di luar radius yang diizinkan", {
-        description: `Pilih titik dalam radius ${radiusKm} km dari lokasi GPS Anda.`,
-      });
+      if (distanceKm > radiusKm) {
+        toast.error("Lokasi berada di luar radius yang diizinkan", {
+          description: `Pilih titik dalam radius ${radiusKm} km dari lokasi GPS Anda.`,
+        });
 
-      return false;
+        return false;
+      }
     }
 
     onLocationChange(String(latitude), String(longitude));
@@ -78,6 +87,7 @@ export function ReportLocationMap({
         className="h-full w-full"
       >
         <MapResize />
+        <MapCenter latitude={gpsLat} longitude={gpsLng} />
         <MapClickHandler onSelectLocation={handleSelectLocation} />
 
         <TileLayer
@@ -85,17 +95,19 @@ export function ReportLocationMap({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <Circle
-          center={center}
-          radius={radiusKm * 1000}
-          pathOptions={{
-            color: "var(--primary)",
-            fillColor: "var(--primary)",
-            fillOpacity: 0.08,
-            opacity: 0.55,
-            weight: 2,
-          }}
-        />
+        {enforceRadius ? (
+          <Circle
+            center={center}
+            radius={radiusKm * 1000}
+            pathOptions={{
+              color: "var(--primary)",
+              fillColor: "var(--primary)",
+              fillOpacity: 0.08,
+              opacity: 0.55,
+              weight: 2,
+            }}
+          />
+        ) : null}
 
         <Marker
           key={`${selectedLatitude}-${selectedLongitude}`}
@@ -132,9 +144,11 @@ export function ReportLocationMap({
                 Lng: {selectedLongitude}
               </p>
 
-              <p className="text-xs text-slate-600">
-                Batas radius: {radiusKm} km dari titik GPS
-              </p>
+              {enforceRadius ? (
+                <p className="text-xs text-slate-600">
+                  Batas radius: {radiusKm} km dari titik GPS
+                </p>
+              ) : null}
             </div>
           </Popup>
         </Marker>
@@ -167,6 +181,22 @@ function MapResize() {
 
     return () => clearTimeout(timeout);
   }, [map]);
+
+  return null;
+}
+
+function MapCenter({
+  latitude,
+  longitude,
+}: {
+  latitude: number;
+  longitude: number;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    map.setView([latitude, longitude], map.getZoom());
+  }, [latitude, longitude, map]);
 
   return null;
 }

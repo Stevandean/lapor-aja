@@ -71,10 +71,15 @@ export function CreateReportModal({
   const formRef = useRef<HTMLFormElement>(null);
 
   const [open, setOpen] = useState(defaultOpen);
+  const [locationMode, setLocationMode] = useState<"gps" | "manual" | null>(
+    null
+  );
   const [gpsLatitude, setGpsLatitude] = useState("");
   const [gpsLongitude, setGpsLongitude] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
+  const [manualLatitude, setManualLatitude] = useState("");
+  const [manualLongitude, setManualLongitude] = useState("");
   const [locationLoading, setLocationLoading] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState("");
   const [addressLoading, setAddressLoading] = useState(false);
@@ -91,13 +96,16 @@ export function CreateReportModal({
       toast.success(state.message);
       formRef.current?.reset();
       setTimeout(() => {
+        setOpen(false);
+        setLocationMode(null);
         setGpsLatitude("");
         setGpsLongitude("");
         setLatitude("");
         setLongitude("");
+        setManualLatitude("");
+        setManualLongitude("");
         setSelectedAddress("");
       }, 0);
-      setOpen(false);
       router.refresh();
       onSuccess?.();
     }
@@ -131,11 +139,14 @@ export function CreateReportModal({
         const nextLatitude = String(position.coords.latitude);
         const nextLongitude = String(position.coords.longitude);
 
+        setLocationMode("gps");
         setGpsLatitude(nextLatitude);
         setGpsLongitude(nextLongitude);
 
         setLatitude(nextLatitude);
         setLongitude(nextLongitude);
+        setManualLatitude(nextLatitude);
+        setManualLongitude(nextLongitude);
 
         setLocationLoading(false);
 
@@ -161,9 +172,68 @@ export function CreateReportModal({
     );
   }
 
+  function handleUseManualCoordinates() {
+    setLocationMode("manual");
+    setManualLatitude(latitude);
+    setManualLongitude(longitude);
+
+    if (isValidCoordinatePair(latitude, longitude)) {
+      setGpsLatitude(latitude);
+      setGpsLongitude(longitude);
+      return;
+    }
+
+    setGpsLatitude("");
+    setGpsLongitude("");
+    setLatitude("");
+    setLongitude("");
+    setSelectedAddress("");
+  }
+
+  function handleManualCoordinateChange(
+    coordinate: "latitude" | "longitude",
+    value: string
+  ) {
+    const nextLatitude = coordinate === "latitude" ? value : manualLatitude;
+    const nextLongitude =
+      coordinate === "longitude" ? value : manualLongitude;
+
+    setLocationMode("manual");
+    setManualLatitude(nextLatitude);
+    setManualLongitude(nextLongitude);
+    setSelectedAddress("");
+
+    if (isValidCoordinatePair(nextLatitude, nextLongitude)) {
+      setLatitude(nextLatitude);
+      setLongitude(nextLongitude);
+      setGpsLatitude(nextLatitude);
+      setGpsLongitude(nextLongitude);
+      return;
+    }
+
+    setLatitude("");
+    setLongitude("");
+    setGpsLatitude("");
+    setGpsLongitude("");
+  }
+
+  function handleManualCoordinatesBlur() {
+    if (isValidCoordinatePair(manualLatitude, manualLongitude)) {
+      getAddressFromCoordinates(manualLatitude, manualLongitude);
+    }
+  }
+
   function handleLocationChange(nextLatitude: string, nextLongitude: string) {
     setLatitude(nextLatitude);
     setLongitude(nextLongitude);
+
+    if (locationMode === "manual") {
+      setManualLatitude(nextLatitude);
+      setManualLongitude(nextLongitude);
+      setGpsLatitude(nextLatitude);
+      setGpsLongitude(nextLongitude);
+    }
+
     getAddressFromCoordinates(nextLatitude, nextLongitude);
   }
 
@@ -239,11 +309,7 @@ export function CreateReportModal({
           <input type="hidden" name="longitude" value={longitude} />
           <input type="hidden" name="gps_latitude" value={gpsLatitude} />
           <input type="hidden" name="gps_longitude" value={gpsLongitude} />
-          <input
-            type="hidden"
-            name="location_radius_km"
-            value={REPORT_RADIUS_KM}
-          />
+          <input type="hidden" name="location_mode" value={locationMode ?? ""} />
           <input type="hidden" name="auto_address" value={selectedAddress} />
 
           <div>
@@ -287,32 +353,94 @@ export function CreateReportModal({
                     </p>
 
                     <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-                      Mulai dengan mendeteksi lokasi GPS Anda. Setelah itu,
-                      Anda bisa menyesuaikan titik laporan dengan menggeser
-                      marker atau klik peta dalam radius {REPORT_RADIUS_KM} km
-                      dari posisi GPS.
+                      Gunakan GPS di lapangan atau masukkan koordinat dari
+                      Google Maps. Batas {REPORT_RADIUS_KM} km hanya berlaku
+                      untuk lokasi yang dipilih dari GPS.
                     </p>
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  onClick={handleUseCurrentLocation}
-                  disabled={locationLoading}
-                  className="w-full gap-2 sm:w-auto"
-                >
-                  {locationLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <LocateFixed className="h-4 w-4" />
-                  )}
-                  {locationLoading ? "Mendeteksi GPS..." : "Gunakan Lokasi GPS"}
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
+                  <Button
+                    type="button"
+                    onClick={handleUseCurrentLocation}
+                    disabled={locationLoading}
+                    className="w-full gap-2 sm:w-auto"
+                  >
+                    {locationLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <LocateFixed className="h-4 w-4" />
+                    )}
+                    {locationLoading
+                      ? "Mendeteksi GPS..."
+                      : "Gunakan Lokasi GPS"}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleUseManualCoordinates}
+                    disabled={locationLoading}
+                    className="w-full sm:w-auto"
+                  >
+                    Input Koordinat
+                  </Button>
+                </div>
               </div>
             </div>
 
-            <div className="p-5">
-              {gpsLatitude && gpsLongitude ? (
+            <div className="space-y-4 p-5">
+              {locationMode === "manual" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="form-label" htmlFor="report-latitude">
+                      Latitude
+                    </label>
+                    <Input
+                      id="report-latitude"
+                      type="number"
+                      min="-90"
+                      max="90"
+                      step="any"
+                      value={manualLatitude}
+                      onChange={(event) =>
+                        handleManualCoordinateChange(
+                          "latitude",
+                          event.target.value
+                        )
+                      }
+                      placeholder="-7.977123"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label" htmlFor="report-longitude">
+                      Longitude
+                    </label>
+                    <Input
+                      id="report-longitude"
+                      type="number"
+                      min="-180"
+                      max="180"
+                      step="any"
+                      value={manualLongitude}
+                      onChange={(event) =>
+                        handleManualCoordinateChange(
+                          "longitude",
+                          event.target.value
+                        )
+                      }
+                      onBlur={handleManualCoordinatesBlur}
+                      placeholder="112.567456"
+                      required
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {latitude && longitude && gpsLatitude && gpsLongitude ? (
                 <div className="space-y-4">
                   <ReportLocationMap
                     gpsLatitude={gpsLatitude}
@@ -320,6 +448,7 @@ export function CreateReportModal({
                     selectedLatitude={latitude}
                     selectedLongitude={longitude}
                     radiusKm={REPORT_RADIUS_KM}
+                    enforceRadius={locationMode !== "manual"}
                     onLocationChange={handleLocationChange}
                   />
 
@@ -356,12 +485,15 @@ export function CreateReportModal({
                   </div>
 
                   <p className="mt-4 text-sm font-semibold text-foreground">
-                    Lokasi GPS wajib digunakan
+                    {locationMode === "manual"
+                      ? "Masukkan koordinat lokasi"
+                      : "Pilih cara menentukan lokasi"}
                   </p>
 
                   <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                    Klik tombol GPS terlebih dahulu. Pemilih peta akan muncul
-                    setelah lokasi Anda terdeteksi.
+                    {locationMode === "manual"
+                      ? "Isi latitude dan longitude dengan angka yang valid. Peta akan menampilkan titik yang dipilih."
+                      : "Gunakan GPS perangkat atau masukkan koordinat dari Google Maps."}
                   </p>
                 </div>
               )}
@@ -402,10 +534,11 @@ export function CreateReportModal({
               type="submit"
               disabled={
                 isPending ||
-                !gpsLatitude ||
-                !gpsLongitude ||
+                locationLoading ||
+                !locationMode ||
                 !latitude ||
-                !longitude
+                !longitude ||
+                (locationMode === "gps" && (!gpsLatitude || !gpsLongitude))
               }
             >
               {isPending ? "Mengirim..." : "Kirim Laporan"}
@@ -414,5 +547,23 @@ export function CreateReportModal({
         </form>
       </Modal>
     </>
+  );
+}
+
+function isValidCoordinatePair(latitude: string, longitude: string) {
+  if (!latitude.trim() || !longitude.trim()) {
+    return false;
+  }
+
+  const latitudeValue = Number(latitude);
+  const longitudeValue = Number(longitude);
+
+  return (
+    Number.isFinite(latitudeValue) &&
+    latitudeValue >= -90 &&
+    latitudeValue <= 90 &&
+    Number.isFinite(longitudeValue) &&
+    longitudeValue >= -180 &&
+    longitudeValue <= 180
   );
 }

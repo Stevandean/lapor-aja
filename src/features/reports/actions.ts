@@ -12,6 +12,7 @@ import { ActionState } from "@/src/types/action";
 
 const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads", "reports");
 const ANONYMOUS_CITIZEN_EMAIL = "warga.anonim@lapor-aja.local";
+const REPORT_RADIUS_KM = 5;
 
 async function resolveReporterProfileId() {
   const profile = await getProfile();
@@ -70,11 +71,15 @@ export async function createReport(
 
   const title = String(formData.get("title") || "").trim();
   const description = String(formData.get("description") || "").trim();
-  const latitude = Number(formData.get("latitude"));
-  const longitude = Number(formData.get("longitude"));
-  const gpsLatitude = Number(formData.get("gps_latitude"));
-  const gpsLongitude = Number(formData.get("gps_longitude"));
-  const locationRadiusKm = Number(formData.get("location_radius_km") || 5);
+  const latitudeInput = String(formData.get("latitude") ?? "").trim();
+  const longitudeInput = String(formData.get("longitude") ?? "").trim();
+  const latitude = Number(latitudeInput);
+  const longitude = Number(longitudeInput);
+  const locationMode = String(formData.get("location_mode") || "gps");
+  const gpsLatitudeInput = String(formData.get("gps_latitude") ?? "").trim();
+  const gpsLongitudeInput = String(formData.get("gps_longitude") ?? "").trim();
+  const gpsLatitude = Number(gpsLatitudeInput);
+  const gpsLongitude = Number(gpsLongitudeInput);
   const autoAddress = String(formData.get("auto_address") || "").trim();
   const photos = formData
     .getAll("photos")
@@ -84,33 +89,47 @@ export async function createReport(
     throw new Error("Lengkapi judul dan deskripsi laporan terlebih dahulu.");
   }
 
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-    throw new Error("Pilih lokasi laporan terlebih dahulu.");
-  }
-
   if (
-    Number.isNaN(gpsLatitude) ||
-    Number.isNaN(gpsLongitude) ||
-    Number.isNaN(locationRadiusKm)
+    !isValidCoordinate(latitudeInput, latitude, -90, 90) ||
+    !isValidCoordinate(longitudeInput, longitude, -180, 180)
   ) {
     return {
       status: "error",
-      message: "Lokasi GPS wajib digunakan terlebih dahulu.",
+      message: "Masukkan latitude dan longitude yang valid.",
     };
   }
 
-  const distanceFromGpsKm = calculateDistanceKm(
-    gpsLatitude,
-    gpsLongitude,
-    latitude,
-    longitude
-  );
-
-  if (distanceFromGpsKm > locationRadiusKm) {
+  if (locationMode !== "gps" && locationMode !== "manual") {
     return {
       status: "error",
-      message: `Lokasi laporan harus berada dalam radius ${locationRadiusKm} km dari lokasi GPS Anda.`,
+      message: "Pilih cara menentukan lokasi laporan.",
     };
+  }
+
+  if (locationMode === "gps") {
+    if (
+      !isValidCoordinate(gpsLatitudeInput, gpsLatitude, -90, 90) ||
+      !isValidCoordinate(gpsLongitudeInput, gpsLongitude, -180, 180)
+    ) {
+      return {
+        status: "error",
+        message: "Gunakan GPS perangkat untuk menentukan lokasi laporan.",
+      };
+    }
+
+    const distanceFromGpsKm = calculateDistanceKm(
+      gpsLatitude,
+      gpsLongitude,
+      latitude,
+      longitude
+    );
+
+    if (distanceFromGpsKm > REPORT_RADIUS_KM) {
+      return {
+        status: "error",
+        message: `Lokasi laporan harus berada dalam radius ${REPORT_RADIUS_KM} km dari lokasi GPS Anda.`,
+      };
+    }
   }
 
   if (photos.length === 0) {
@@ -209,6 +228,20 @@ export async function createReport(
     status: "success",
     message: "Laporan berhasil dikirim.",
   };
+}
+
+function isValidCoordinate(
+  input: string,
+  value: number,
+  minimum: number,
+  maximum: number
+) {
+  return (
+    input.length > 0 &&
+    Number.isFinite(value) &&
+    value >= minimum &&
+    value <= maximum
+  );
 }
 
 function calculateDistanceKm(
