@@ -511,7 +511,7 @@ export function CreateReportModal({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              required
+            // required
             />
 
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
