@@ -134,20 +134,32 @@ export async function createReport(
   }
 
   if (photos.length === 0) {
-    throw new Error("Unggah minimal satu foto bukti.");
+    return {
+      status: "error",
+      message: "Unggah minimal satu foto bukti.",
+    };
   }
 
   if (photos.length > 5) {
-    throw new Error("Anda hanya bisa mengunggah maksimal 5 foto.");
+    return {
+      status: "error",
+      message: "Anda hanya bisa mengunggah maksimal 5 foto.",
+    };
   }
 
   for (const photo of photos) {
     if (!isValidImage(photo)) {
-      throw new Error("Hanya gambar JPG, PNG, dan WEBP yang diizinkan.");
+      return {
+        status: "error",
+        message: "Hanya gambar JPG, PNG, dan WEBP yang diizinkan.",
+      };
     }
 
     if (photo.size > 10 * 1024 * 1024) {
-      throw new Error("Setiap foto harus kurang dari 10MB.");
+      return {
+        status: "error",
+        message: "Setiap foto harus kurang dari 10MB.",
+      };
     }
   }
 
